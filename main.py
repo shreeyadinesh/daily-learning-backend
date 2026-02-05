@@ -2,16 +2,17 @@ from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
-from datetime import datetime
-from sqlalchemy.orm import Session
 from datetime import datetime, timezone
+from sqlalchemy.orm import Session
 
-from database import SessionLocal, engine
-from models import Task as TaskModel, Base  # ✅ alias ORM model
-
-Base.metadata.create_all(bind=engine)
+from database import SessionLocal, engine, Base
+from models import Task as TaskModel
 
 app = FastAPI()
+
+@app.on_event("startup")
+def startup():
+    Base.metadata.create_all(bind=engine)
 
 app.add_middleware(
     CORSMiddleware,
@@ -39,7 +40,6 @@ class TaskOut(BaseModel):
     created_at: str
     is_done: bool
 
-
     class Config:
         from_attributes = True
 
@@ -62,7 +62,7 @@ def add_task(task: TaskCreate, db: Session = Depends(get_db)):
         title=task.title,
         tag=task.tag,
         is_done=False,
-        created_at=datetime.now(timezone.utc).isoformat()
+        created_at=datetime.now(timezone.utc).isoformat(),
     )
     db.add(new_task)
     db.commit()
@@ -74,7 +74,6 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
     task = db.query(TaskModel).filter(TaskModel.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
-
     db.delete(task)
     db.commit()
     return {"deleted": True, "task_id": task_id}
